@@ -158,7 +158,10 @@ public class Graph
                 if (!result.Any(r => r.driverId == driverId)) 
                 {
                     result.Add((driverId, currentDist));
-                    if (result.Count == count) break;
+                    if (result.Count == count)
+                    {
+                        break;
+                    } 
                 }
             }
 
@@ -175,6 +178,78 @@ public class Graph
         }
 
         return result;
+    }
+
+    // A* Algorithm
+    public List<(int driverId, int distance)> FindNearestAStar(Point start, int count = 5)
+    {
+        var result = new List<(int driverId, int distance)>();
+        
+        // Collect drivers data
+        var driverPoints = _drivers.Keys.ToList();
+        if (driverPoints.Count == 0)
+        {
+            return result;
+        } 
+
+        var gScores = new Dictionary<Point, int> { { start, 0 } };
+        
+        // PriorityQueue: вершина, приоритет (f = g + h)
+        var pq = new PriorityQueue<Point, int>();
+        
+        int startH = Heuristic(start, driverPoints);
+        pq.Enqueue(start, startH);
+
+        while (pq.Count > 0 && result.Count < count)
+        {
+            var current = pq.Dequeue();
+            int currentG = gScores[current];
+
+            // If driver exists in current point
+            if (HasDriver(current, out int driverId))
+            {
+                // Check for duplicates1
+                if (!result.Any(r => r.driverId == driverId))
+                {
+                    result.Add((driverId, currentG));
+                    if (result.Count == count)
+                    {
+                        break; // All drivers found
+                    } 
+                }
+            }
+
+            foreach (var neighbor in _neighborList[current])
+            {
+                int tentativeG = currentG + 1; // Change to weighted graph later
+
+                // Edge relaxation
+                if (!gScores.TryGetValue(neighbor, out int oldG) || tentativeG < oldG)
+                {
+                    gScores[neighbor] = tentativeG;
+                    int h = Heuristic(neighbor, driverPoints);
+                    int f = tentativeG + h;
+                    pq.Enqueue(neighbor, f);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    // Heuristic using Manhattan function
+    private int Heuristic(Point current, List<Point> targets)
+    {
+        int minDist = int.MaxValue;
+        foreach (var target in targets)
+        {
+            int dist = Math.Abs(current.X - target.X) + Math.Abs(current.Y - target.Y);
+            if (dist < minDist)
+            {
+                minDist = dist;
+            } 
+        }
+        return minDist;
     }
 
 }
