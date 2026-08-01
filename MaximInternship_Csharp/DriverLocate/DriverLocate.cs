@@ -138,4 +138,43 @@ public class Graph
         return result;
     }
 
+    /// Dijkstra Algorithm
+    public List<(int driverId, int distance)> FindNearestDijkstra(Point start, int count = 5)
+    {
+        var result = new List<(int driverId, int distance)>();
+        var distances = new Dictionary<Point, int> { { start, 0 } };
+        
+        var pq = new PriorityQueue<Point, int>(); 
+        pq.Enqueue(start, 0);
+
+        while (pq.Count > 0 && result.Count < count)
+        {
+            var current = pq.Dequeue();
+            int currentDist = distances[current];
+
+            if (HasDriver(current, out int driverId))
+            {
+
+                if (!result.Any(r => r.driverId == driverId)) 
+                {
+                    result.Add((driverId, currentDist));
+                    if (result.Count == count) break;
+                }
+            }
+
+            foreach (var neighbor in _neighborList[current])
+            {
+                int newDist = currentDist + 1;  // Change to weighted graph later
+                
+                if (!distances.TryGetValue(neighbor, out int oldDist) || newDist < oldDist)
+                {
+                    distances[neighbor] = newDist;
+                    pq.Enqueue(neighbor, newDist);
+                }
+            }
+        }
+
+        return result;
+    }
+
 }
