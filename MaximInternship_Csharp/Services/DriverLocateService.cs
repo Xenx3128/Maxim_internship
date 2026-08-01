@@ -5,7 +5,12 @@ using DriverLocate;
 namespace MaximInternship_Csharp.Services;
 
 
-public class DriverLocateService
+public interface IDriverLocateService
+{
+    FullSearchResponseData FindNearestDrivers(SearchRequestData request);
+}
+
+public class DriverLocateService : IDriverLocateService
 {
     public FullSearchResponseData FindNearestDrivers(SearchRequestData request)
     {
