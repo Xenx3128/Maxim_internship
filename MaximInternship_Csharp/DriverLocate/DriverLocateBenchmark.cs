@@ -54,7 +54,7 @@ public class DriverLocateBenchmark
         return _graph.FindNearestBFS(_orderLocation, NearestCount);
     }
 
-    // Testing Дейкстру
+    // Testing Dijkstra
     [Benchmark(Description = "Dijkstra")]
     public List<(int driverId, int distance)> BenchmarkDijkstra()
     {
