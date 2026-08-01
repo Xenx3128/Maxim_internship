@@ -33,8 +33,8 @@ public class Graph
 {
     private Dictionary<Point, List<Point>> _neighborList;
     private Dictionary<Point, int> _drivers;
-    public int N { get; } // Width
-    public int M { get; } // Height
+    public int N { get; } // Grid width
+    public int M { get; } // Grid height
 
     public Dictionary<Point, List<Point>> NeighborList => _neighborList;
 
@@ -49,8 +49,9 @@ public class Graph
 
     private void BuildGrid()
     {
-        int[] dx = { -1, 1, 0, 0 };
-        int[] dy = { 0, 0, -1, 1 };
+        // Direction pairs to check Up, Down, Left and Right
+        int[] directionX = { -1, 1, 0, 0 };
+        int[] directionY = { 0, 0, -1, 1 };
 
         for (int x = 0; x < N; x++)
         {
@@ -61,12 +62,14 @@ public class Graph
 
                 for (int i = 0; i < 4; i++)
                 {
-                    int nx = x + dx[i];
-                    int ny = y + dy[i];
+                    // Coordinates of neighboring Points
+                    int neighborX = x + directionX[i];
+                    int neighborY = y + directionY[i];
                     
-                    if (nx >= 0 && nx < N && ny >= 0 && ny < M)
+                    // If coordinates exist on a grid, add them
+                    if (neighborX >= 0 && neighborX < N && neighborY >= 0 && neighborY < M)
                     {
-                        _neighborList[current].Add(new Point(nx, ny));
+                        _neighborList[current].Add(new Point(neighborX, neighborY));
                     }
                 }
             }
