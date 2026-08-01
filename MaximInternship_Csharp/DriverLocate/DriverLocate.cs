@@ -105,5 +105,37 @@ public class Graph
         //!!! Add exception
     }
 
+    // BFS Algorithm
+    public List<(int driverId, int distance)> FindNearestBFS(Point start, int count = 5)
+    {
+        var result = new List<(int driverId, int distance)>();
+        var visited = new HashSet<Point>();
+        var queue = new Queue<(Point point, int distance)>();
+
+        queue.Enqueue((start, 0));
+        visited.Add(start);
+
+        while (queue.Count > 0 && result.Count < count)
+        {
+            var (current, dist) = queue.Dequeue();
+
+            if (HasDriver(current, out int driverId))
+            {
+                result.Add((driverId, dist));
+                if (result.Count == count) break; // Fount required amount
+            }
+
+            foreach (var neighbor in _neighborList[current])
+            {
+                if (!visited.Contains(neighbor))
+                {
+                    visited.Add(neighbor);
+                    queue.Enqueue((neighbor, dist + 1));
+                }
+            }
+        }
+
+        return result;
+    }
 
 }
