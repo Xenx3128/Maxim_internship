@@ -48,21 +48,21 @@ public class DriverLocateBenchmark
     }
 
     // Testing BFS
-    [Benchmark(Description = "BFS (Обход в ширину)")]
+    [Benchmark(Description = "BFS")]
     public List<(int driverId, int distance)> BenchmarkBFS()
     {
         return _graph.FindNearestBFS(_orderLocation, NearestCount);
     }
 
     // Testing Дейкстру
-    [Benchmark(Description = "Dijkstra (Алгоритм Дейкстры)")]
+    [Benchmark(Description = "Dijkstra")]
     public List<(int driverId, int distance)> BenchmarkDijkstra()
     {
         return _graph.FindNearestDijkstra(_orderLocation, NearestCount);
     }
 
     // Testing A*
-    [Benchmark(Description = "A* (A-Star с эвристикой)")]
+    [Benchmark(Description = "A-star")]
     public List<(int driverId, int distance)> BenchmarkAStar()
     {
         return _graph.FindNearestAStar(_orderLocation, NearestCount);
