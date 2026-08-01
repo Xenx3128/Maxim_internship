@@ -1,4 +1,4 @@
-namespace DriverLocatorApi.Models;
+namespace MaximInternship_Csharp.Models;
 
 public class DriverData
 {
