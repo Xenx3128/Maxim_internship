@@ -10,7 +10,7 @@ namespace MaximInternship_Csharp.DriverLocate.Benchmark;
 
 public class DriverLocateBenchmark
 {
-    private Graph _graph;
+    private Graph _graph = null!;
     private Point _orderLocation;
     private const int DriversCount = 50;
     private const int NearestCount = 5;
