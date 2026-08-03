@@ -22,14 +22,13 @@ public class DriverLocateServiceTests
         _mockMapSettings.Setup(x => x.Value).Returns(new MapSettings { N = 10, M = 10 });
 
         _mockHttpClientFactory = new Mock<IHttpClientFactory>();
-        
-        // Initialize service with mocked dependencies
         _service = new DriverLocateService(_mockMapSettings.Object, _mockHttpClientFactory.Object);
     }
 
     [Test]
     public async Task AddOrUpdateDriverAsync_ValidCoordinates_AddsSuccessfully()
     {
+
         var request = new DriverData { Id = 1, X = 5, Y = 5 };
 
         var result = await _service.AddOrUpdateDriverAsync(request);
@@ -39,13 +38,17 @@ public class DriverLocateServiceTests
         Assert.That(result.StatusCode, Is.EqualTo(200));
     }
 
+
     [Test]
     public async Task AddOrUpdateDriverAsync_OutOfBounds_ReturnsBadRequest()
     {
+
         var request = new DriverData { Id = 1, X = 15, Y = 5 }; // X is out of bounds (N=10)
 
+     
         var result = await _service.AddOrUpdateDriverAsync(request);
 
+       
         Assert.That(result.Success, Is.False);
         Assert.That(result.Message, Is.EqualTo("Координаты некорректны"));
         Assert.That(result.StatusCode, Is.EqualTo(400));
@@ -54,22 +57,42 @@ public class DriverLocateServiceTests
     [Test]
     public async Task AddOrUpdateDriverAsync_OccupiedByAnotherDriver_ReturnsBadRequest()
     {
+
         await _service.AddOrUpdateDriverAsync(new DriverData { Id = 1, X = 5, Y = 5 });
         var request = new DriverData { Id = 2, X = 5, Y = 5 }; // Same coordinates, different ID
 
+     
         var result = await _service.AddOrUpdateDriverAsync(request);
 
+       
         Assert.That(result.Success, Is.False);
         Assert.That(result.Message, Is.EqualTo("Здесь уже находится другой водитель"));
     }
 
     [Test]
-    public async Task AssignDriverToOrderAsync_NoDrivers_ReturnsError()
+    public async Task AssignDriverToOrderAsync_OrderOutOfBounds_ReturnsError()
     {
-        var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
 
+        var request = new OrderRequest { OrderId = 1, X = 99, Y = 5 }; // Out of bounds
+
+     
         var result = await _service.AssignDriverToOrderAsync(request);
 
+       
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorMessage, Is.EqualTo("Координаты некорректны"));
+    }
+
+    [Test]
+    public async Task AssignDriverToOrderAsync_NoDrivers_ReturnsError()
+    {
+
+        var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
+
+     
+        var result = await _service.AssignDriverToOrderAsync(request);
+
+       
         Assert.That(result.Success, Is.False);
         Assert.That(result.ErrorMessage, Is.EqualTo("Свободных водителей нет"));
         Assert.That(result.Response, Is.Null);
@@ -78,6 +101,7 @@ public class DriverLocateServiceTests
     [Test]
     public async Task AssignDriverToOrderAsync_ExternalApiFails_FallsBackToDotNetRandom()
     {
+
         await _service.AddOrUpdateDriverAsync(new DriverData { Id = 1, X = 5, Y = 5 });
         await _service.AddOrUpdateDriverAsync(new DriverData { Id = 2, X = 6, Y = 5 });
         var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
@@ -91,12 +115,35 @@ public class DriverLocateServiceTests
         var httpClient = new HttpClient(mockHttpMessageHandler.Object);
         _mockHttpClientFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
 
+     
         var result = await _service.AssignDriverToOrderAsync(request);
 
+       
         Assert.That(result.Success, Is.True);
         Assert.That(result.Response, Is.Not.Null);
-        // Should still succeed because of the Random.Shared fallback
         Assert.That(result.Response.DriverId, Is.EqualTo(1).Or.EqualTo(2)); 
     }
-}
 
+    [Test]
+    public async Task FindNearestDriversAsync_ValidRequest_ReturnsResults()
+    {
+
+        var request = new SearchRequestData 
+        { 
+            N = 10, M = 10, 
+            OrderX = 5, OrderY = 5, 
+            Count = 1, 
+            Algorithm = "AStar",
+            Drivers = new List<DriverData> { new DriverData { Id = 1, X = 5, Y = 5 } }
+        };
+
+     
+        var result = await _service.FindNearestDriversAsync(request);
+
+       
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result.AllResults, Has.Count.EqualTo(1));
+        Assert.That(result.AllResults[0].AlgorithmName, Is.EqualTo("AStar"));
+        Assert.That(result.AllResults[0].Results, Has.Count.EqualTo(1));
+    }
+}
