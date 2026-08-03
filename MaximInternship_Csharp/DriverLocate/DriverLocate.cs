@@ -200,7 +200,7 @@ public class Graph
         // PriorityQueue: вершина, приоритет (f = g + h)
         var pq = new PriorityQueue<Point, int>();
         
-        int startH = Heuristic(start, driverPoints);
+        int startH = HeuristicMultipleTargets(start, driverPoints);
         pq.Enqueue(start, startH);
 
         while (pq.Count > 0 && result.Count < count)
@@ -230,7 +230,7 @@ public class Graph
                 if (!gScores.TryGetValue(neighbor, out int oldG) || tentativeG < oldG)
                 {
                     gScores[neighbor] = tentativeG;
-                    int h = Heuristic(neighbor, driverPoints);
+                    int h = HeuristicMultipleTargets(neighbor, driverPoints);
                     int f = tentativeG + h;
                     pq.Enqueue(neighbor, f);
                 }
@@ -240,8 +240,8 @@ public class Graph
         return result;
     }
 
-    // Heuristic using Manhattan function
-    private int Heuristic(Point current, List<Point> targets)
+    // Heuristic using Manhattan function for multiple targets
+    private int HeuristicMultipleTargets(Point current, List<Point> targets)
     {
         int minDist = int.MaxValue;
         foreach (var target in targets)
@@ -253,6 +253,106 @@ public class Graph
             } 
         }
         return minDist;
+    }
+
+    // Heuristic using Manhattan function for multiple targets
+    private int HeuristicOneTarget(Point current, Point target)
+    {
+        return Math.Abs(current.X - target.X) + Math.Abs(current.Y - target.Y);
+    }
+
+    // Returns if a point in a map is occupied
+    public bool IsOccupied(int x, int y, out int driverId)
+    {
+        return _drivers.TryGetValue(new Point(x, y), out driverId);
+    }
+
+    // Removes driver from Point
+    public bool RemoveDriver(int driverId, out Point oldLocation)
+    {
+        foreach (var kvp in _drivers)
+        {
+            if (kvp.Value == driverId)
+            {
+                oldLocation = kvp.Key;
+                _drivers.Remove(kvp.Key);
+                return true;
+            }
+        }
+        oldLocation = new Point(-1, -1);
+        return false;
+    }
+
+    public int GetDriversCount()
+    {
+        return _drivers.Count;
+    }
+
+    // Find driver location by id
+    public Point? GetDriverLocation(int driverId)
+    {
+        foreach (var kvp in _drivers)
+        {
+            if (kvp.Value == driverId) return kvp.Key;
+        }
+        return null;
+    }
+
+    // Builds the shortest path between two points using A* algorithm.
+    // Is called only once, after the driver is already found
+    public List<Point> GetShortestPath(Point start, Point target)
+    {
+        var route = new List<Point>();
+        if (!_neighborList.ContainsKey(start) || !_neighborList.ContainsKey(target))
+            return route;
+
+        // PriorityQueue to store points to explore
+        var openSet = new PriorityQueue<Point, int>();
+
+        // Dictionary to reconstruct the path
+        var cameFrom = new Dictionary<Point, Point>();
+
+        // Dictionary to store the exact cost (distance)
+        var gScore = new Dictionary<Point, int> { { start, 0 } };
+
+        // Add the start point to the queue with its initial heuristic value as priority
+        openSet.Enqueue(start, HeuristicOneTarget(start, target));
+
+        // Continue exploring until the queue is empty
+        while (openSet.Count > 0)
+        {
+            var current = openSet.Dequeue();
+
+            if (current.Equals(target))
+            {
+                // Reconstruct path
+                var path = new List<Point> { current };
+                while (cameFrom.ContainsKey(current))
+                {
+                    current = cameFrom[current];
+                    path.Add(current);
+                }
+                path.Reverse();
+                return path;
+            }
+
+            // Explore all valid neighbors of the current point
+            foreach (var neighbor in _neighborList[current])
+            {
+                // Calculate g-score
+                int tentativeG = gScore[current] + 1;
+
+                // Edge relaxation
+                if (!gScore.TryGetValue(neighbor, out int oldG) || tentativeG < oldG)
+                {
+                    cameFrom[neighbor] = current;
+                    gScore[neighbor] = tentativeG;
+                    openSet.Enqueue(neighbor, tentativeG + HeuristicOneTarget(neighbor, target));
+                }
+            }
+        }
+
+        return route; // Return empty if no path found
     }
 
 }
