@@ -2,9 +2,10 @@ using System;
 using System.Collections.Generic;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Jobs;
+using MaximInternship_Csharp.DriverLocate;
 
 
-namespace DriverLocate;
+namespace MaximInternship_Csharp.DriverLocate.Benchmark;
 
 
 public class DriverLocateBenchmark
