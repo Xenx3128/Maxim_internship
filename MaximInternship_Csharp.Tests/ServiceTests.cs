@@ -1,0 +1,102 @@
+using MaximInternship_Csharp.Config;
+using MaximInternship_Csharp.Models;
+using MaximInternship_Csharp.Services;
+using Microsoft.Extensions.Options;
+using Moq;
+using Moq.Protected;
+
+namespace MaximInternship_Csharp.Tests;
+
+
+[TestFixture]
+public class DriverLocateServiceTests
+{
+    private Mock<IOptions<MapSettings>> _mockMapSettings;
+    private Mock<IHttpClientFactory> _mockHttpClientFactory;
+    private DriverLocateService _service;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _mockMapSettings = new Mock<IOptions<MapSettings>>();
+        _mockMapSettings.Setup(x => x.Value).Returns(new MapSettings { N = 10, M = 10 });
+
+        _mockHttpClientFactory = new Mock<IHttpClientFactory>();
+        
+        // Initialize service with mocked dependencies
+        _service = new DriverLocateService(_mockMapSettings.Object, _mockHttpClientFactory.Object);
+    }
+
+    [Test]
+    public async Task AddOrUpdateDriverAsync_ValidCoordinates_AddsSuccessfully()
+    {
+        var request = new DriverData { Id = 1, X = 5, Y = 5 };
+
+        var result = await _service.AddOrUpdateDriverAsync(request);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Message, Is.EqualTo("Координаты успешно добавлены"));
+        Assert.That(result.StatusCode, Is.EqualTo(200));
+    }
+
+    [Test]
+    public async Task AddOrUpdateDriverAsync_OutOfBounds_ReturnsBadRequest()
+    {
+        var request = new DriverData { Id = 1, X = 15, Y = 5 }; // X is out of bounds (N=10)
+
+        var result = await _service.AddOrUpdateDriverAsync(request);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Message, Is.EqualTo("Координаты некорректны"));
+        Assert.That(result.StatusCode, Is.EqualTo(400));
+    }
+
+    [Test]
+    public async Task AddOrUpdateDriverAsync_OccupiedByAnotherDriver_ReturnsBadRequest()
+    {
+        await _service.AddOrUpdateDriverAsync(new DriverData { Id = 1, X = 5, Y = 5 });
+        var request = new DriverData { Id = 2, X = 5, Y = 5 }; // Same coordinates, different ID
+
+        var result = await _service.AddOrUpdateDriverAsync(request);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Message, Is.EqualTo("Здесь уже находится другой водитель"));
+    }
+
+    [Test]
+    public async Task AssignDriverToOrderAsync_NoDrivers_ReturnsError()
+    {
+        var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
+
+        var result = await _service.AssignDriverToOrderAsync(request);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorMessage, Is.EqualTo("Свободных водителей нет"));
+        Assert.That(result.Response, Is.Null);
+    }
+
+    [Test]
+    public async Task AssignDriverToOrderAsync_ExternalApiFails_FallsBackToDotNetRandom()
+    {
+        await _service.AddOrUpdateDriverAsync(new DriverData { Id = 1, X = 5, Y = 5 });
+        await _service.AddOrUpdateDriverAsync(new DriverData { Id = 2, X = 6, Y = 5 });
+        var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
+
+        // Mock HttpClient to throw an exception (simulating API failure)
+        var mockHttpMessageHandler = new Mock<HttpMessageHandler>();
+        mockHttpMessageHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("API is down"));
+
+        var httpClient = new HttpClient(mockHttpMessageHandler.Object);
+        _mockHttpClientFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
+
+        var result = await _service.AssignDriverToOrderAsync(request);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Response, Is.Not.Null);
+        // Should still succeed because of the Random.Shared fallback
+        Assert.That(result.Response.DriverId, Is.EqualTo(1).Or.EqualTo(2)); 
+    }
+}
+
