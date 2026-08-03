@@ -26,32 +26,6 @@
 
 Замеры для карты **200×200** с **50 случайными водителями**, поиск **5 ближайших**; порядок заказа — центр карты.
 
-Среда: `.NET 10.0.6`, `AMD Ryzen 7 7800X3D`, Windows 11.
-
-| Method   | Mean     | Error   | StdDev  |
-|--------- |---------:|--------:|--------:|
-| BFS      | 202.7 μs | 3.81 μs | 3.38 μs |
-| Dijkstra | 323.9 μs | 5.37 μs | 5.51 μs |
-| A-star   | 176.1 μs | 3.52 μs | 5.15 μs |
+Скриншот отчёта:
 
 **Вывод:** алгоритм **A\*** показал наилучшую производительность (176.1 μs), **BFS** — чуть медленнее (202.7 μs), **Dijkstra** — самый медленный (323.9 μs).
-
-Скриншот отчёта BenchmarkDotNet: [docs/screenshots/benchmark-report.html](docs/screenshots/benchmark-report.html)
-
-## Запуск
-
-```bash
-# Запуск бенчмарков (BenchmarkDotNet)
-dotnet run --project MaximInternship_Csharp -- --benchmark
-
-# Запуск тестов (NUnit)
-dotnet test MaximInternship_Csharp.Tests
-```
-
-## Перенос на .NET 6 / C# 10
-
-Проект изначально настроен на **.NET 10 / C# 13**. Если требуется запуск на **.NET 6 / C# 10**, следуйте туториалу:
-
-📖 [docs/MIGRATION_TO_NET6.md](docs/MIGRATION_TO_NET6.md)
-
-В нём описаны: установка .NET 6 SDK, изменение `TargetFramework` и версий пакетов (`BenchmarkDotNet`, `Microsoft.AspNetCore.OpenApi`, `Microsoft.NET.Test.Sdk`, `coverlet.collector`, `NUnit`), проверка совместимости кода и возможные проблемы.
