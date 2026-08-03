@@ -9,7 +9,7 @@ namespace DriverLocate.Tests
     [TestFixture]
     public class GraphAlgorithmsTests
     {
-        /// Helper method to run the selected algorithm.
+        // Helper method to run the selected algorithm.
         private List<(int driverId, int distance)> RunAlgorithm(Graph graph, Point start, int count, string algo)
         {
             switch (algo)
@@ -24,6 +24,8 @@ namespace DriverLocate.Tests
                     throw new ArgumentException("Unknown algorithm");
             }
         }
+
+        // BFS, Dijkstra, AStar Algorithm Tests
 
         [Test]
         public void FindNearest_BasicScenario_ReturnsCorrectDriversAndDistances([Values("BFS", "Dijkstra", "AStar")] string algo)
@@ -161,6 +163,119 @@ namespace DriverLocate.Tests
             Assert.That(result, Has.Count.EqualTo(2));
             Assert.That(result.All(r => r.distance == 2), Is.True);
             Assert.That(result.Select(r => r.driverId), Is.EquivalentTo(new[] { 1, 2 }));
+        }
+
+        // Driver Management & Pathfinding tests
+
+        [Test]
+        public void DriverManagement_AddAndRemove_UpdatesCountAndLocationCorrectly()
+        {
+            var graph = new Graph(5, 5);
+            
+            graph.AddDriver(2, 3, 10);
+            Assert.That(graph.GetDriversCount(), Is.EqualTo(1));
+            
+            Assert.That(graph.IsOccupied(2, 3, out int occupiedId), Is.True);
+            Assert.That(occupiedId, Is.EqualTo(10));
+
+            bool removed = graph.RemoveDriver(10, out Point oldLocation);
+            Assert.That(removed, Is.True);
+            Assert.That(oldLocation.X, Is.EqualTo(2));
+            Assert.That(oldLocation.Y, Is.EqualTo(3));
+            Assert.That(graph.GetDriversCount(), Is.EqualTo(0));
+            
+            Assert.That(graph.IsOccupied(2, 3, out _), Is.False);
+        }
+
+        [Test]
+        public void DriverManagement_RemoveNonExistentDriver_ReturnsFalse()
+        {
+            var graph = new Graph(5, 5);
+            graph.AddDriver(1, 1, 5);
+
+            bool removed = graph.RemoveDriver(99, out Point oldLocation);
+
+            Assert.That(removed, Is.False);
+            Assert.That(oldLocation.X, Is.EqualTo(-1)); // Default invalid point from implementation
+            Assert.That(graph.GetDriversCount(), Is.EqualTo(1)); // Count remains unchanged
+        }
+
+        [Test]
+        public void DriverManagement_GetDriverLocation_ReturnsCorrectPointOrNull()
+        {
+            var graph = new Graph(5, 5);
+            graph.AddDriver(4, 2, 7);
+
+            var location = graph.GetDriverLocation(7);
+            Assert.That(location, Is.Not.Null);
+            Assert.That(location.Value.X, Is.EqualTo(4));
+            Assert.That(location.Value.Y, Is.EqualTo(2));
+
+            var missingLocation = graph.GetDriverLocation(99);
+            Assert.That(missingLocation, Is.Null);
+        }
+
+        [Test]
+        public void GetShortestPath_BasicStraightLine_ReturnsCorrectRoute()
+        {
+            var graph = new Graph(5, 5);
+            var start = new Point(0, 0);
+            var target = new Point(0, 2);
+
+            var route = graph.GetShortestPath(start, target);
+
+            Assert.That(route, Has.Count.EqualTo(3)); // (0,0), (0,1), (0,2)
+            Assert.That(route[0], Is.EqualTo(start));
+            Assert.That(route[2], Is.EqualTo(target));
+        }
+
+        [Test]
+        public void GetShortestPath_LShapeRoute_ReturnsCorrectLengthAndEndpoints()
+        {
+            var graph = new Graph(5, 5);
+            var start = new Point(0, 0);
+            var target = new Point(2, 2);
+
+            var route = graph.GetShortestPath(start, target);
+
+            // Manhattan distance is 4, so path length (number of points) should be 5
+            Assert.That(route, Has.Count.EqualTo(5)); 
+            Assert.That(route[0], Is.EqualTo(start));
+            Assert.That(route[4], Is.EqualTo(target));
+            
+            // Verify all steps are valid adjacent moves (distance between consecutive points is 1)
+            for (int i = 0; i < route.Count - 1; i++)
+            {
+                int stepDist = Math.Abs(route[i].X - route[i+1].X) + Math.Abs(route[i].Y - route[i+1].Y);
+                Assert.That(stepDist, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void GetShortestPath_StartEqualsTarget_ReturnsSinglePointRoute()
+        {
+            var graph = new Graph(5, 5);
+            var point = new Point(3, 3);
+
+            var route = graph.GetShortestPath(point, point);
+
+            Assert.That(route, Has.Count.EqualTo(1));
+            Assert.That(route[0], Is.EqualTo(point));
+        }
+
+        [Test]
+        public void GetShortestPath_InvalidPoints_ReturnsEmptyList()
+        {
+
+            var graph = new Graph(3, 3);
+            var validPoint = new Point(1, 1);
+            var invalidPoint = new Point(10, 10); // Out of bounds
+
+            var route1 = graph.GetShortestPath(validPoint, invalidPoint);
+            Assert.That(route1, Is.Empty);
+
+            var route2 = graph.GetShortestPath(invalidPoint, validPoint);
+            Assert.That(route2, Is.Empty);
         }
     }
 }
