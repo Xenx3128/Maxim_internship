@@ -1,23 +1,41 @@
 using System.Diagnostics;
-using MaximInternship_Csharp.Models;
+using System.Text.Json;
+using MaximInternship_Csharp.Config;
 using MaximInternship_Csharp.DriverLocate;
+using MaximInternship_Csharp.Models;
+using Microsoft.Extensions.Options;
 
 namespace MaximInternship_Csharp.Services;
 
-
 public interface IDriverLocateService
 {
-    FullSearchResponseData FindNearestDrivers(SearchRequestData request);
+    Task<(bool Success, string Message, int StatusCode)> AddOrUpdateDriverAsync(DriverData request);
+    Task<(bool Success, DriverAssignmentResponse? Response, string ErrorMessage)> AssignDriverToOrderAsync(OrderRequest request);
+    Task<FullSearchResponseData> FindNearestDriversAsync(SearchRequestData request);
 }
 
 public class DriverLocateService : IDriverLocateService
 {
-    public FullSearchResponseData FindNearestDrivers(SearchRequestData request)
+    private readonly Graph _graph;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly int _mapN;
+    private readonly int _mapM;
+
+    // Initialize map
+    public DriverLocateService(IOptions<MapSettings> mapSettings, IHttpClientFactory httpClientFactory)
+    {
+        _mapN = mapSettings.Value.N;
+        _mapM = mapSettings.Value.M;
+        _graph = new Graph(_mapN, _mapM);
+        _httpClientFactory = httpClientFactory;
+    }
+
+    public async Task<FullSearchResponseData> FindNearestDriversAsync(SearchRequestData request)
     {
         var startPoint = new Point(request.OrderX, request.OrderY);
         var response = new FullSearchResponseData();
 
-        // TODO: divide map creation and search
+        // For benchmarking purposes, we create a temporary graph.
         var map = new Graph(request.N, request.M);
 
         foreach (var driver in request.Drivers)
@@ -81,6 +99,103 @@ public class DriverLocateService : IDriverLocateService
             response.AllResults.Add(algoResult);
         }
 
-        return response;
+        return await Task.FromResult(response);
+    }
+
+    public async Task<(bool Success, string Message, int StatusCode)> AddOrUpdateDriverAsync(DriverData request)
+    {
+        // Validate map boundaries
+        if (request.X < 0 || request.X >= _mapN || request.Y < 0 || request.Y >= _mapM)
+        {
+            return (false, "Координаты некорректны", 400);
+        }
+
+        // Check if the cell is occupied by ANOTHER driver
+        if (_graph.IsOccupied(request.X, request.Y, out int existingDriverId) && existingDriverId != request.Id)
+        {
+            return (false, "Здесь уже находится другой водитель", 400);
+        }
+
+        // Remove driver from old location if they are moving
+        bool wasUpdated = _graph.RemoveDriver(request.Id, out _);
+
+        // Add driver to the new location
+        _graph.AddDriver(request.X, request.Y, request.Id);
+
+        string message = wasUpdated ? "Координаты успешно изменены" : "Координаты успешно добавлены";
+        return (true, message, 200);
+    }
+    
+    // Returns random driver id via API or .NET Random if API fails
+    private async Task<int> GetRandomIndexAsync(int maxExclusive)
+    {
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            // Request external API for a random number
+            var response = await client.GetStringAsync($"https://www.randomnumberapi.com/api/v1.0/random?min=0&max={maxExclusive - 1}&amount=1");
+            var numbers = JsonSerializer.Deserialize<int[]>(response);
+            
+            if (numbers != null && numbers.Length > 0)
+            {
+                return numbers[0];
+            }
+        }
+        catch
+        {
+            // Fallback to .NET Random if external API fails
+        }
+
+        return Random.Shared.Next(0, maxExclusive);
+    }
+
+    // Find closest drivers to order, choose a random found one and return the path to it
+    public async Task<(bool Success, DriverAssignmentResponse? Response, string ErrorMessage)> AssignDriverToOrderAsync(OrderRequest request)
+    {
+        // Validate order boundaries
+        if (request.X < 0 || request.X >= _mapN || request.Y < 0 || request.Y >= _mapM)
+        {
+            return (false, null, "Координаты некорректны");
+        }
+
+        // Check if there are any drivers on the map
+        if (_graph.GetDriversCount() == 0)
+        {
+            return (false, null, "Свободных водителей нет");
+        }
+
+        var startPoint = new Point(request.X, request.Y);
+
+        // Find 5 nearest drivers using the best algorithm (A*)
+        var nearestDrivers = _graph.FindNearestAStar(startPoint, 5);
+
+        if (nearestDrivers.Count == 0)
+        {
+            return (false, null, "Свободных водителей нет");
+        }
+
+        // Get random index from external API or fallback
+        int randomIndex = await GetRandomIndexAsync(nearestDrivers.Count);
+        var chosenDriver = nearestDrivers[randomIndex];
+
+        // Get chosen driver's current location
+        var driverLocation = _graph.GetDriverLocation(chosenDriver.driverId);
+        if (driverLocation == null)
+        {
+            return (false, null, "Свободных водителей нет");
+        }
+
+        // Reconstruct the shortest path from driver to order
+        var routePoints = _graph.GetShortestPath(driverLocation.Value, startPoint);
+
+        var response = new DriverAssignmentResponse
+        {
+            DriverId = chosenDriver.driverId,
+            DriverLocation = new RoutePoint { X = driverLocation.Value.X, Y = driverLocation.Value.Y },
+            RouteLength = chosenDriver.distance,
+            Route = routePoints.Select(p => new RoutePoint { X = p.X, Y = p.Y }).ToList()
+        };
+
+        return (true, response, string.Empty);
     }
 }
