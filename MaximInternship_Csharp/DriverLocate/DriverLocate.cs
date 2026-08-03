@@ -1,4 +1,4 @@
-namespace DriverLocate;
+namespace MaximInternship_Csharp.DriverLocate;
 
 
 public struct Point : IEquatable<Point>
