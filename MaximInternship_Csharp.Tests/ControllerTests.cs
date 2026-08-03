@@ -51,6 +51,7 @@ public class DriverLocateControllerTests
     [Test]
     public async Task AssignDriver_Success_ReturnsOkWithResponse()
     {
+        
         var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
         var expectedResponse = new DriverAssignmentResponse { DriverId = 1, RouteLength = 5 };
         
@@ -62,5 +63,76 @@ public class DriverLocateControllerTests
         var okResult = result as OkObjectResult;
         Assert.That(okResult, Is.Not.Null);
         Assert.That(okResult.Value, Is.EqualTo(expectedResponse));
+    }
+
+    [Test]
+    public async Task AssignDriver_Failure_ReturnsBadRequest()
+    {
+        
+        var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
+        _mockService.Setup(s => s.AssignDriverToOrderAsync(request))
+                    .ReturnsAsync((false, null, "Свободных водителей нет"));
+
+        var result = await _controller.AssignDriver(request);
+
+        var badRequestResult = result as BadRequestObjectResult;
+        Assert.That(badRequestResult, Is.Not.Null);
+        Assert.That(badRequestResult.Value, Is.EqualTo("Свободных водителей нет"));
+    }
+
+    [Test]
+    public async Task FindNearest_InvalidMapSize_ReturnsBadRequest()
+    {
+        
+        var request = new SearchRequestData { N = 0, M = 10, OrderX = 5, OrderY = 5, Count = 1 };
+
+        var result = await _controller.FindNearest(request);
+
+        var badRequestResult = result as BadRequestObjectResult;
+        Assert.That(badRequestResult, Is.Not.Null);
+        Assert.That(badRequestResult.Value, Is.EqualTo("Map sizes (N, M) should be bigger than 0."));
+    }
+
+    [Test]
+    public async Task FindNearest_InvalidOrderCoordinates_ReturnsBadRequest()
+    {
+        
+        var request = new SearchRequestData { N = 10, M = 10, OrderX = 15, OrderY = 5, Count = 1 };
+
+        var result = await _controller.FindNearest(request);
+
+        var badRequestResult = result as BadRequestObjectResult;
+        Assert.That(badRequestResult, Is.Not.Null);
+        Assert.That(badRequestResult.Value, Is.EqualTo("Order is outside the map boundaries."));
+    }
+
+    [Test]
+    public async Task FindNearest_InvalidCount_ReturnsBadRequest()
+    {
+        
+        var request = new SearchRequestData { N = 10, M = 10, OrderX = 5, OrderY = 5, Count = 0 };
+
+        var result = await _controller.FindNearest(request);
+
+        var badRequestResult = result as BadRequestObjectResult;
+        Assert.That(badRequestResult, Is.Not.Null);
+        Assert.That(badRequestResult.Value, Is.EqualTo("Number of drivers to search for should be bigger than 0."));
+    }
+
+    [Test]
+    public async Task FindNearest_ServiceThrowsException_Returns500()
+    {
+        
+        var request = new SearchRequestData { N = 10, M = 10, OrderX = 5, OrderY = 5, Count = 1 };
+        _mockService.Setup(s => s.FindNearestDriversAsync(request))
+                    .ThrowsAsync(new Exception("Database connection failed"));
+
+        
+        var result = await _controller.FindNearest(request);
+
+        var statusCodeResult = result as ObjectResult;
+        Assert.That(statusCodeResult, Is.Not.Null);
+        Assert.That(statusCodeResult.StatusCode, Is.EqualTo(500));
+        Assert.That(statusCodeResult.Value, Does.Contain("Internal server error: Database connection failed"));
     }
 }
