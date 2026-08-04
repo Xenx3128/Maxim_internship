@@ -121,19 +121,33 @@ public class DriverLocateService : IDriverLocateService
 
     public async Task<(bool Success, string Message, int StatusCode)> AddOrUpdateDriverAsync(DriverData request)
     {
-        // Validate map boundaries
-        if (request.X < 0 || request.X >= _mapN || request.Y < 0 || request.Y >= _mapM)
-        {
-            _logger.LogWarning("Водитель {DriverId} попытался переместиться на некорректные координаты: X={X}, Y={Y}. Границы карты: 0 <= X < {N}, 0 <= Y < {M}", 
-                request.Id, request.X, request.Y, _mapN, _mapM);
-            return (false, "Координаты некорректны", 400);
-        }
-
         // Check if driver is moving to a new location to log it properly
         var currentLocation = _graph.GetDriverLocation(request.Id);
         bool isMoving = currentLocation.HasValue && (currentLocation.Value.X != request.X || currentLocation.Value.Y != request.Y);
 
-        // Remove driver from old location if they are moving
+        // Validate map boundaries for the new coordinates
+        bool isValidBounds = request.X >= 0 && request.X < _mapN && request.Y >= 0 && request.Y < _mapM;
+
+        if (!isValidBounds)
+        {
+            // If moving to invalid bounds, remove the driver from their previous location as per requirements
+            if (isMoving)
+            {
+                _graph.RemoveDriver(request.Id, out _);
+                _logger.LogInformation("Водитель {DriverId} удален с карты, так как переместился за её пределы (X={X}, Y={Y})", 
+                    request.Id, request.X, request.Y);
+            }
+
+            _logger.LogWarning("Водитель {DriverId} попытался переместиться на некорректные координаты: X={X}, Y={Y}. Границы карты: 0 <= X < {N}, 0 <= Y < {M}", 
+                request.Id, request.X, request.Y, _mapN, _mapM);
+                
+            return (false, "Координаты некорректны", 400);
+        }
+
+        // NOTE: The check for occupied cells has been REMOVED to fulfill the optional requirement:
+        // "Possibility of placing two or more drivers at the same coordinates (within a 1x1 square)".
+
+        // Remove driver from old location if they are moving to a valid location
         if (isMoving)
         {
             _graph.RemoveDriver(request.Id, out _);
@@ -151,7 +165,7 @@ public class DriverLocateService : IDriverLocateService
         }
         else
         {
-            _logger.LogInformation("Водитель {DriverId} успешно добавлен на координаты ({X}, {Y})", 
+            _logger.LogInformation("Водитель {DriverId} успешно добавлен/обновлен на координатах ({X}, {Y})", 
                 request.Id, request.X, request.Y);
         }
 
