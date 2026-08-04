@@ -1,5 +1,8 @@
-namespace MaximInternship_Csharp.DriverLocate;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
+namespace MaximInternship_Csharp.DriverLocate;
 
 public struct Point : IEquatable<Point>
 {
@@ -28,11 +31,11 @@ public struct Point : IEquatable<Point>
     public override string ToString() => $"({X}, {Y})";
 }
 
-
 public class Graph
 {
     private Dictionary<Point, List<Point>> _neighborList;
-    private Dictionary<Point, int> _drivers;
+    // Changed to store a list of driver IDs per point to allow multiple drivers in one cell
+    private Dictionary<Point, List<int>> _drivers;
     public int N { get; } // Grid width
     public int M { get; } // Grid height
 
@@ -43,7 +46,7 @@ public class Graph
         N = n;
         M = m;
         _neighborList = new Dictionary<Point, List<Point>>();
-        _drivers = new Dictionary<Point, int>();
+        _drivers = new Dictionary<Point, List<int>>();
         BuildGrid();
     }
 
@@ -83,12 +86,10 @@ public class Graph
             _neighborList[from] = new List<Point>();
         }
             
-        
         if (!_neighborList[from].Contains(to))
         {
             _neighborList[from].Add(to);
         }
-            
     }
 
     public void AddDriver(int x, int y, int driverId)
@@ -96,16 +97,23 @@ public class Graph
         Point p = new Point(x, y);
         if (_neighborList.ContainsKey(p))
         {
-            _drivers[p] = driverId;
+            if (!_drivers.ContainsKey(p))
+            {
+                _drivers[p] = new List<int>();
+            }
+            
+            // Add driver only if not already present at this location
+            if (!_drivers[p].Contains(driverId))
+            {
+                _drivers[p].Add(driverId);
+            }
         }
-        //!!! Add exception
     }
 
-    private bool HasDriver(Point p, out int driverId)
+    // Returns true and the list of drivers if the point has any drivers
+    private bool HasDrivers(Point p, out List<int> driverIds)
     {
-        return _drivers.TryGetValue(p, out driverId);
-
-        //!!! Add exception
+        return _drivers.TryGetValue(p, out driverIds);
     }
 
     // BFS Algorithm
@@ -122,10 +130,18 @@ public class Graph
         {
             var (current, dist) = queue.Dequeue();
 
-            if (HasDriver(current, out int driverId))
+            if (HasDrivers(current, out var driverIds))
             {
-                result.Add((driverId, dist));
-                if (result.Count == count) break; // Fount required amount
+                foreach (var driverId in driverIds)
+                {
+                    if (!result.Any(r => r.driverId == driverId))
+                    {
+                        result.Add((driverId, dist));
+                        if (result.Count == count) break; 
+                    }
+                }
+                // Break outer loop if we already found enough drivers
+                if (result.Count == count) break; 
             }
 
             foreach (var neighbor in _neighborList[current])
@@ -155,17 +171,17 @@ public class Graph
             var current = pq.Dequeue();
             int currentDist = distances[current];
 
-            if (HasDriver(current, out int driverId))
+            if (HasDrivers(current, out var driverIds))
             {
-
-                if (!result.Any(r => r.driverId == driverId)) 
+                foreach (var driverId in driverIds)
                 {
-                    result.Add((driverId, currentDist));
-                    if (result.Count == count)
+                    if (!result.Any(r => r.driverId == driverId)) 
                     {
-                        break;
+                        result.Add((driverId, currentDist));
+                        if (result.Count == count) break;
                     } 
                 }
+                if (result.Count == count) break;
             }
 
             foreach (var neighbor in _neighborList[current])
@@ -197,7 +213,7 @@ public class Graph
 
         var gScores = new Dictionary<Point, int> { { start, 0 } };
         
-        // PriorityQueue: вершина, приоритет (f = g + h)
+        // PriorityQueue: vertex, priority (f = g + h)
         var pq = new PriorityQueue<Point, int>();
         
         int startH = HeuristicMultipleTargets(start, driverPoints);
@@ -208,18 +224,20 @@ public class Graph
             var current = pq.Dequeue();
             int currentG = gScores[current];
 
-            // If driver exists in current point
-            if (HasDriver(current, out int driverId))
+            // If drivers exist in current point
+            if (HasDrivers(current, out var driverIds))
             {
-                // Check for duplicates1
-                if (!result.Any(r => r.driverId == driverId))
+                foreach (var driverId in driverIds)
                 {
-                    result.Add((driverId, currentG));
-                    if (result.Count == count)
+                    // Check for duplicates
+                    if (!result.Any(r => r.driverId == driverId))
                     {
-                        break; // All drivers found
-                    } 
+                        result.Add((driverId, currentG));
+                        if (result.Count == count) break; 
+                    }
                 }
+                // Break outer loop if we already found enough drivers
+                if (result.Count == count) break; 
             }
 
             foreach (var neighbor in _neighborList[current])
@@ -255,27 +273,33 @@ public class Graph
         return minDist;
     }
 
-    // Heuristic using Manhattan function for multiple targets
+    // Heuristic using Manhattan function for a single target
     private int HeuristicOneTarget(Point current, Point target)
     {
         return Math.Abs(current.X - target.X) + Math.Abs(current.Y - target.Y);
     }
 
-    // Returns if a point in a map is occupied
-    public bool IsOccupied(int x, int y, out int driverId)
+    // Returns if a point in a map is occupied and provides the list of driver IDs
+    public bool IsOccupied(int x, int y, out List<int> driverIds)
     {
-        return _drivers.TryGetValue(new Point(x, y), out driverId);
+        return _drivers.TryGetValue(new Point(x, y), out driverIds);
     }
 
-    // Removes driver from Point
+    // Removes a specific driver from a Point
     public bool RemoveDriver(int driverId, out Point oldLocation)
     {
         foreach (var kvp in _drivers)
         {
-            if (kvp.Value == driverId)
+            if (kvp.Value.Contains(driverId))
             {
                 oldLocation = kvp.Key;
-                _drivers.Remove(kvp.Key);
+                kvp.Value.Remove(driverId);
+                
+                // If no drivers left at this point, remove the point from the dictionary
+                if (kvp.Value.Count == 0)
+                {
+                    _drivers.Remove(kvp.Key);
+                }
                 return true;
             }
         }
@@ -283,9 +307,10 @@ public class Graph
         return false;
     }
 
+    // Returns the total number of drivers on the map
     public int GetDriversCount()
     {
-        return _drivers.Count;
+        return _drivers.Values.Sum(list => list.Count);
     }
 
     // Find driver location by id
@@ -293,7 +318,10 @@ public class Graph
     {
         foreach (var kvp in _drivers)
         {
-            if (kvp.Value == driverId) return kvp.Key;
+            if (kvp.Value.Contains(driverId)) 
+            {
+                return kvp.Key;
+            }
         }
         return null;
     }
@@ -354,5 +382,4 @@ public class Graph
 
         return route; // Return empty if no path found
     }
-
 }

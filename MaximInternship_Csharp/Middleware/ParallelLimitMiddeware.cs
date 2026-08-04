@@ -12,12 +12,12 @@ public class ConcurrencyLimitMiddleware
     private readonly RequestDelegate _next;
     private readonly int _limit;
     private int _currentRequests;
-    private readonly ILogger<ConcurrencyLimitMiddleware> _logger; // Добавлен логгер
+    private readonly ILogger<ConcurrencyLimitMiddleware> _logger;
 
     public ConcurrencyLimitMiddleware(
         RequestDelegate next, 
         IOptions<AppSettings> appSettings,
-        ILogger<ConcurrencyLimitMiddleware> logger) // Внедрение через конструктор
+        ILogger<ConcurrencyLimitMiddleware> logger)
     {
         _next = next;
         _limit = appSettings.Value.ParallelLimit;
@@ -32,12 +32,11 @@ public class ConcurrencyLimitMiddleware
         {
             Interlocked.Decrement(ref _currentRequests);
             
-            // Логирование случая превышения лимита (Warning, так как это ожидаемое поведение системы при нагрузке)
-            _logger.LogWarning("Concurrency limit exceeded ({Limit}). Request to {Path} rejected with 503.", 
+            _logger.LogWarning("Превышение лимита запросов ({Limit}), при запросе к {Path} вызвано исключение 503.", 
                 _limit, context.Request.Path);
             
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            await context.Response.WriteAsync("Service Unavailable: Concurrent request limit exceeded.");
+            await context.Response.WriteAsync("Сервис недоступен: Превышение лимита запросов.");
             return;
         }
 

@@ -32,13 +32,13 @@ public class DriverLocateController : ControllerBase
         if (!result.Success)
         {
             // Log warning for expected business rule violations (bad input)
-            _logger.LogWarning("Failed to add/update driver {DriverId}: {Message}. Coordinates: X={X}, Y={Y}", 
+            _logger.LogWarning("Не удалось добавить/обновить водителя {DriverId}: {Message}. Координаты: X={X}, Y={Y}", 
                 request.Id, result.Message, request.X, request.Y);
             
             return BadRequest(result.Message);
         }
 
-        _logger.LogInformation("Successfully added/updated driver {DriverId} at X={X}, Y={Y}", 
+        _logger.LogInformation("Водитель {DriverId} успешно добавлен/обновлен на координатах X={X}, Y={Y}", 
             request.Id, request.X, request.Y);
 
         return Ok(result.Message);
@@ -56,13 +56,13 @@ public class DriverLocateController : ControllerBase
         if (!result.Success)
         {
             // Log warning for order assignment failures
-            _logger.LogWarning("Failed to assign driver for order {OrderId}: {ErrorMessage}. Coordinates: X={X}, Y={Y}", 
+            _logger.LogWarning("Не удалось назначить водителя для заказа {OrderId}: {ErrorMessage}. Координаты: X={X}, Y={Y}", 
                 request.OrderId, result.ErrorMessage, request.X, request.Y);
             
             return BadRequest(result.ErrorMessage);
         }
 
-        _logger.LogInformation("Successfully assigned driver {DriverId} to order {OrderId}", 
+        _logger.LogInformation("Водитель {DriverId} успешно назначен на заказ {OrderId}", 
             result.Response.DriverId, request.OrderId);
 
         return Ok(result.Response);
@@ -77,20 +77,20 @@ public class DriverLocateController : ControllerBase
         // Basic input validation
         if (request.N <= 0 || request.M <= 0)
         {
-            _logger.LogWarning("Invalid map sizes in FindNearest request: N={N}, M={M}", request.N, request.M);
-            return BadRequest("Map sizes (N, M) should be bigger than 0.");
+            _logger.LogWarning("Некорректные размеры карты в запросе FindNearest: N={N}, M={M}", request.N, request.M);
+            return BadRequest("Размеры карты (N, M) должны быть больше 0.");
         }
         if (request.OrderX < 0 || request.OrderX >= request.N || 
             request.OrderY < 0 || request.OrderY >= request.M)
         {
-            _logger.LogWarning("Order coordinates out of bounds in FindNearest request: X={X}, Y={Y}, N={N}, M={M}", 
+            _logger.LogWarning("Координаты заказа выходят за границы карты в запросе FindNearest: X={X}, Y={Y}, N={N}, M={M}", 
                 request.OrderX, request.OrderY, request.N, request.M);
-            return BadRequest("Order is outside the map boundaries.");
+            return BadRequest("Заказ находится за пределами границ карты.");
         }
         if (request.Count <= 0)
         {
-            _logger.LogWarning("Invalid driver count in FindNearest request: Count={Count}", request.Count);
-            return BadRequest("Number of drivers to search for should be bigger than 0.");
+            _logger.LogWarning("Некорректное количество водителей в запросе FindNearest: Count={Count}", request.Count);
+            return BadRequest("Количество искомых водителей должно быть больше 0.");
         }
 
         // Run search algorithms
@@ -103,10 +103,10 @@ public class DriverLocateController : ControllerBase
         catch (Exception ex)
         {
             // Log error for unexpected exceptions, including the stack trace
-            _logger.LogError(ex, "Internal server error occurred while processing FindNearest request for OrderX={X}, OrderY={Y}", 
+            _logger.LogError(ex, "Внутренняя ошибка сервера при обработке запроса FindNearest для OrderX={X}, OrderY={Y}", 
                 request.OrderX, request.OrderY);
             
-            return StatusCode(500, $"Internal server error: {ex.Message}");
+            return StatusCode(500, $"Внутренняя ошибка сервера: {ex.Message}");
         }
     }
 }

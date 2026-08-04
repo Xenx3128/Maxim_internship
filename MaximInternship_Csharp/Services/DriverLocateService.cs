@@ -114,31 +114,35 @@ public class DriverLocateService : IDriverLocateService
         // Validate map boundaries
         if (request.X < 0 || request.X >= _mapN || request.Y < 0 || request.Y >= _mapM)
         {
-            _logger.LogWarning("Driver {DriverId} attempted to move to invalid coordinates: X={X}, Y={Y}. Map bounds: 0 <= X < {N}, 0 <= Y < {M}", 
+            _logger.LogWarning("Водитель {DriverId} попытался переместиться на некорректные координаты: X={X}, Y={Y}. Границы карты: 0 <= X < {N}, 0 <= Y < {M}", 
                 request.Id, request.X, request.Y, _mapN, _mapM);
             return (false, "Координаты некорректны", 400);
         }
 
-        // Check if the cell is occupied by ANOTHER driver
-        if (_graph.IsOccupied(request.X, request.Y, out int existingDriverId) && existingDriverId != request.Id)
-        {
-            _logger.LogWarning("Driver {DriverId} attempted to move to occupied coordinates: X={X}, Y={Y}. Occupied by Driver {ExistingDriverId}", 
-                request.Id, request.X, request.Y, existingDriverId);
-            return (false, "Здесь уже находится другой водитель", 400);
-        }
+        // Check if driver is moving to a new location to log it properly
+        var currentLocation = _graph.GetDriverLocation(request.Id);
+        bool isMoving = currentLocation.HasValue && (currentLocation.Value.X != request.X || currentLocation.Value.Y != request.Y);
 
         // Remove driver from old location if they are moving
-        bool wasUpdated = _graph.RemoveDriver(request.Id, out var oldLocation);
+        if (isMoving)
+        {
+            _graph.RemoveDriver(request.Id, out _);
+        }
 
-        // Add driver to the new location
+        // Add driver to the new location (multiple drivers per cell are now allowed)
         _graph.AddDriver(request.X, request.Y, request.Id);
 
-        string message = wasUpdated ? "Координаты успешно изменены" : "Координаты успешно добавлены";
+        string message = isMoving ? "Координаты успешно изменены" : "Координаты успешно добавлены";
         
-        if (wasUpdated)
+        if (isMoving)
         {
-            _logger.LogInformation("Driver {DriverId} moved from ({OldX}, {OldY}) to ({NewX}, {NewY})", 
-                request.Id, oldLocation.X, oldLocation.Y, request.X, request.Y);
+            _logger.LogInformation("Водитель {DriverId} перемещен с ({OldX}, {OldY}) на ({NewX}, {NewY})", 
+                request.Id, currentLocation.Value.X, currentLocation.Value.Y, request.X, request.Y);
+        }
+        else
+        {
+            _logger.LogInformation("Водитель {DriverId} успешно добавлен на координаты ({X}, {Y})", 
+                request.Id, request.X, request.Y);
         }
 
         return (true, message, 200);
@@ -162,7 +166,7 @@ public class DriverLocateService : IDriverLocateService
         catch (Exception ex)
         {
             // Log warning when external API fails, indicating fallback is being used
-            _logger.LogWarning(ex, "External Random API failed. Falling back to .NET Random.Shared for index generation (maxExclusive: {Max})", maxExclusive);
+            _logger.LogWarning(ex, "Сбой внешнего API случайных чисел. Используется встроенный генератор .NET Random.Shared (maxExclusive: {Max})", maxExclusive);
         }
 
         return Random.Shared.Next(0, maxExclusive);
@@ -174,7 +178,7 @@ public class DriverLocateService : IDriverLocateService
         // Validate order boundaries
         if (request.X < 0 || request.X >= _mapN || request.Y < 0 || request.Y >= _mapM)
         {
-            _logger.LogWarning("Order {OrderId} created with invalid coordinates: X={X}, Y={Y}. Map bounds: 0 <= X < {N}, 0 <= Y < {M}", 
+            _logger.LogWarning("Заказ {OrderId} создан с некорректными координатами: X={X}, Y={Y}. Границы карты: 0 <= X < {N}, 0 <= Y < {M}", 
                 request.OrderId, request.X, request.Y, _mapN, _mapM);
             return (false, null, "Координаты некорректны");
         }
@@ -182,7 +186,7 @@ public class DriverLocateService : IDriverLocateService
         // Check if there are any drivers on the map
         if (_graph.GetDriversCount() == 0)
         {
-            _logger.LogWarning("Order {OrderId} cannot be fulfilled: No drivers available on the map", request.OrderId);
+            _logger.LogWarning("Заказ {OrderId} не может быть выполнен: на карте нет доступных водителей", request.OrderId);
             return (false, null, "Свободных водителей нет");
         }
 
@@ -193,7 +197,7 @@ public class DriverLocateService : IDriverLocateService
 
         if (nearestDrivers.Count == 0)
         {
-            _logger.LogWarning("Order {OrderId} cannot be fulfilled: No drivers found within reachable distance", request.OrderId);
+            _logger.LogWarning("Заказ {OrderId} не может быть выполнен: водители не найдены в пределах досягаемости", request.OrderId);
             return (false, null, "Свободных водителей нет");
         }
 
@@ -205,7 +209,7 @@ public class DriverLocateService : IDriverLocateService
         var driverLocation = _graph.GetDriverLocation(chosenDriver.driverId);
         if (driverLocation == null)
         {
-            _logger.LogError("Critical error: Chosen driver {DriverId} for order {OrderId} not found in graph registry", chosenDriver.driverId, request.OrderId);
+            _logger.LogError("Критическая ошибка: выбранный водитель {DriverId} для заказа {OrderId} не найден в реестре графа", chosenDriver.driverId, request.OrderId);
             return (false, null, "Свободных водителей нет");
         }
 
@@ -220,7 +224,7 @@ public class DriverLocateService : IDriverLocateService
             Route = routePoints.Select(p => new RoutePoint { X = p.X, Y = p.Y }).ToList()
         };
 
-        _logger.LogInformation("Order {OrderId} successfully matched with Driver {DriverId} at distance {Distance}", 
+        _logger.LogInformation("Заказ {OrderId} успешно назначен водителю {DriverId} на расстоянии {Distance}", 
             request.OrderId, chosenDriver.driverId, chosenDriver.distance);
 
         return (true, response, string.Empty);
