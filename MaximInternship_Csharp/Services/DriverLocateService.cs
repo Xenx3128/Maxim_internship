@@ -25,13 +25,23 @@ public class DriverLocateService : IDriverLocateService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly int _mapN;
     private readonly int _mapM;
+    private readonly int _driversToSearchCount;
     private readonly ILogger<DriverLocateService> _logger;
 
-    // Initialize map
-    public DriverLocateService(IOptions<MapSettings> mapSettings, IHttpClientFactory httpClientFactory, ILogger<DriverLocateService> logger)
+    // Initialize map and settings
+    public DriverLocateService(
+        IOptions<MapSettings> mapSettings, 
+        IOptions<AppSettings> appSettings,
+        IHttpClientFactory httpClientFactory, 
+        ILogger<DriverLocateService> logger)
     {
         _mapN = mapSettings.Value.N;
         _mapM = mapSettings.Value.M;
+        // Incorrect driver count protection
+        _driversToSearchCount = appSettings.Value.DriversToSearchCount > 0 
+            ? appSettings.Value.DriversToSearchCount 
+            : 5;
+            
         _graph = new Graph(_mapN, _mapM);
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -192,8 +202,8 @@ public class DriverLocateService : IDriverLocateService
 
         var startPoint = new Point(request.X, request.Y);
 
-        // Find 5 nearest drivers using the best algorithm (A*)
-        var nearestDrivers = _graph.FindNearestAStar(startPoint, 5);
+        // Find nearest drivers using the best algorithm (A*) and the configured count
+        var nearestDrivers = _graph.FindNearestAStar(startPoint, _driversToSearchCount);
 
         if (nearestDrivers.Count == 0)
         {

@@ -29,9 +29,17 @@ public class DriverLocateServiceTests
         _mockMapSettings = new Mock<IOptions<MapSettings>>();
         _mockMapSettings.Setup(x => x.Value).Returns(new MapSettings { N = 10, M = 10 });
 
+        var mockAppSettings = new Mock<IOptions<AppSettings>>();
+        mockAppSettings.Setup(x => x.Value).Returns(new AppSettings 
+        { 
+            ParallelLimit = 2, 
+            DriversToSearchCount = 5 
+        });
+
         _mockHttpClientFactory = new Mock<IHttpClientFactory>();
         _mockLogger = new Mock<ILogger<DriverLocateService>>();
-        _service = new DriverLocateService(_mockMapSettings.Object, _mockHttpClientFactory.Object, _mockLogger.Object);
+        
+        _service = new DriverLocateService(_mockMapSettings.Object, mockAppSettings.Object, _mockHttpClientFactory.Object, _mockLogger.Object);
     }
 
     [Test]
