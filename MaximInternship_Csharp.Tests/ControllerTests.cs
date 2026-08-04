@@ -1,7 +1,8 @@
-using Microsoft.AspNetCore.Mvc;
 using MaximInternship_Csharp.Controllers;
 using MaximInternship_Csharp.Models;
 using MaximInternship_Csharp.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace MaximInternship_Csharp.Tests;
@@ -11,13 +12,15 @@ namespace MaximInternship_Csharp.Tests;
 public class DriverLocateControllerTests
 {
     private Mock<IDriverLocateService> _mockService;
+    private Mock<ILogger<DriverLocateController>> _mockLogger; // Logger mock
     private DriverLocateController _controller;
 
     [SetUp]
     public void SetUp()
     {
         _mockService = new Mock<IDriverLocateService>();
-        _controller = new DriverLocateController(_mockService.Object);
+        _mockLogger = new Mock<ILogger<DriverLocateController>>();
+        _controller = new DriverLocateController(_mockService.Object, _mockLogger.Object);
     }
 
     [Test]
@@ -51,7 +54,6 @@ public class DriverLocateControllerTests
     [Test]
     public async Task AssignDriver_Success_ReturnsOkWithResponse()
     {
-        
         var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
         var expectedResponse = new DriverAssignmentResponse { DriverId = 1, RouteLength = 5 };
         
@@ -68,7 +70,6 @@ public class DriverLocateControllerTests
     [Test]
     public async Task AssignDriver_Failure_ReturnsBadRequest()
     {
-        
         var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
         _mockService.Setup(s => s.AssignDriverToOrderAsync(request))
                     .ReturnsAsync((false, null, "Свободных водителей нет"));
@@ -83,7 +84,6 @@ public class DriverLocateControllerTests
     [Test]
     public async Task FindNearest_InvalidMapSize_ReturnsBadRequest()
     {
-        
         var request = new SearchRequestData { N = 0, M = 10, OrderX = 5, OrderY = 5, Count = 1 };
 
         var result = await _controller.FindNearest(request);
@@ -96,7 +96,6 @@ public class DriverLocateControllerTests
     [Test]
     public async Task FindNearest_InvalidOrderCoordinates_ReturnsBadRequest()
     {
-        
         var request = new SearchRequestData { N = 10, M = 10, OrderX = 15, OrderY = 5, Count = 1 };
 
         var result = await _controller.FindNearest(request);
@@ -109,7 +108,6 @@ public class DriverLocateControllerTests
     [Test]
     public async Task FindNearest_InvalidCount_ReturnsBadRequest()
     {
-        
         var request = new SearchRequestData { N = 10, M = 10, OrderX = 5, OrderY = 5, Count = 0 };
 
         var result = await _controller.FindNearest(request);
@@ -122,12 +120,10 @@ public class DriverLocateControllerTests
     [Test]
     public async Task FindNearest_ServiceThrowsException_Returns500()
     {
-        
         var request = new SearchRequestData { N = 10, M = 10, OrderX = 5, OrderY = 5, Count = 1 };
         _mockService.Setup(s => s.FindNearestDriversAsync(request))
                     .ThrowsAsync(new Exception("Database connection failed"));
 
-        
         var result = await _controller.FindNearest(request);
 
         var statusCodeResult = result as ObjectResult;
