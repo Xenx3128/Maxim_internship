@@ -28,7 +28,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHttpClient();
 
 // Add service
-builder.Services.AddScoped<IDriverLocateService, DriverLocateService>();
+builder.Services.AddSingleton<IDriverLocateService, DriverLocateService>();
 
 var app = builder.Build();
 
