@@ -1,18 +1,20 @@
-using MaximInternship_Csharp.Controllers;
+using System;
+using System.Threading.Tasks;
 using MaximInternship_Csharp.Models;
 using MaximInternship_Csharp.Services;
+using MaximInternship_Csharp.Controllers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using NUnit.Framework;
 
 namespace MaximInternship_Csharp.Tests;
-
 
 [TestFixture]
 public class DriverLocateControllerTests
 {
     private Mock<IDriverLocateService> _mockService;
-    private Mock<ILogger<DriverLocateController>> _mockLogger; // Logger mock
+    private Mock<ILogger<DriverLocateController>> _mockLogger;  // Logger mock
     private DriverLocateController _controller;
 
     [SetUp]
@@ -85,36 +87,33 @@ public class DriverLocateControllerTests
     public async Task FindNearest_InvalidMapSize_ReturnsBadRequest()
     {
         var request = new SearchRequestData { N = 0, M = 10, OrderX = 5, OrderY = 5, Count = 1 };
-
         var result = await _controller.FindNearest(request);
 
         var badRequestResult = result as BadRequestObjectResult;
         Assert.That(badRequestResult, Is.Not.Null);
-        Assert.That(badRequestResult.Value, Is.EqualTo("Map sizes (N, M) should be bigger than 0."));
+        Assert.That(badRequestResult.Value, Is.EqualTo("Размеры карты (N, M) должны быть больше 0."));
     }
 
     [Test]
     public async Task FindNearest_InvalidOrderCoordinates_ReturnsBadRequest()
     {
         var request = new SearchRequestData { N = 10, M = 10, OrderX = 15, OrderY = 5, Count = 1 };
-
         var result = await _controller.FindNearest(request);
 
         var badRequestResult = result as BadRequestObjectResult;
         Assert.That(badRequestResult, Is.Not.Null);
-        Assert.That(badRequestResult.Value, Is.EqualTo("Order is outside the map boundaries."));
+        Assert.That(badRequestResult.Value, Is.EqualTo("Заказ находится за пределами границ карты."));
     }
 
     [Test]
     public async Task FindNearest_InvalidCount_ReturnsBadRequest()
     {
         var request = new SearchRequestData { N = 10, M = 10, OrderX = 5, OrderY = 5, Count = 0 };
-
         var result = await _controller.FindNearest(request);
 
         var badRequestResult = result as BadRequestObjectResult;
         Assert.That(badRequestResult, Is.Not.Null);
-        Assert.That(badRequestResult.Value, Is.EqualTo("Number of drivers to search for should be bigger than 0."));
+        Assert.That(badRequestResult.Value, Is.EqualTo("Количество искомых водителей должно быть больше 0."));
     }
 
     [Test]
@@ -129,6 +128,6 @@ public class DriverLocateControllerTests
         var statusCodeResult = result as ObjectResult;
         Assert.That(statusCodeResult, Is.Not.Null);
         Assert.That(statusCodeResult.StatusCode, Is.EqualTo(500));
-        Assert.That(statusCodeResult.Value, Does.Contain("Internal server error: Database connection failed"));
+        Assert.That(statusCodeResult.Value, Does.Contain("Внутренняя ошибка сервера: Database connection failed"));
     }
 }

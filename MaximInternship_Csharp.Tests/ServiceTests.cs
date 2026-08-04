@@ -1,20 +1,26 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MaximInternship_Csharp.Config;
 using MaximInternship_Csharp.Models;
 using MaximInternship_Csharp.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using Moq.Protected;
-using Microsoft.Extensions.Logging;
+using NUnit.Framework;
 
 namespace MaximInternship_Csharp.Tests;
-
 
 [TestFixture]
 public class DriverLocateServiceTests
 {
     private Mock<IOptions<MapSettings>> _mockMapSettings;
     private Mock<IHttpClientFactory> _mockHttpClientFactory;
-    private Mock<ILogger<DriverLocateService>> _mockLogger; // Logger mock
+    private Mock<ILogger<DriverLocateService>> _mockLogger;  // Logger mock
     private DriverLocateService _service;
 
     [SetUp]
@@ -32,7 +38,6 @@ public class DriverLocateServiceTests
     public async Task AddOrUpdateDriverAsync_ValidCoordinates_AddsSuccessfully()
     {
         var request = new DriverData { Id = 1, X = 5, Y = 5 };
-
         var result = await _service.AddOrUpdateDriverAsync(request);
 
         Assert.That(result.Success, Is.True);
@@ -43,8 +48,7 @@ public class DriverLocateServiceTests
     [Test]
     public async Task AddOrUpdateDriverAsync_OutOfBounds_ReturnsBadRequest()
     {
-        var request = new DriverData { Id = 1, X = 15, Y = 5 }; // X is out of bounds (N=10)
-
+        var request = new DriverData { Id = 1, X = 15, Y = 5 };
         var result = await _service.AddOrUpdateDriverAsync(request);
 
         Assert.That(result.Success, Is.False);
@@ -53,22 +57,22 @@ public class DriverLocateServiceTests
     }
 
     [Test]
-    public async Task AddOrUpdateDriverAsync_OccupiedByAnotherDriver_ReturnsBadRequest()
+    public async Task AddOrUpdateDriverAsync_MultipleDriversInSameCell_Succeeds()
     {
         await _service.AddOrUpdateDriverAsync(new DriverData { Id = 1, X = 5, Y = 5 });
         var request = new DriverData { Id = 2, X = 5, Y = 5 }; // Same coordinates, different ID
 
         var result = await _service.AddOrUpdateDriverAsync(request);
 
-        Assert.That(result.Success, Is.False);
-        Assert.That(result.Message, Is.EqualTo("Здесь уже находится другой водитель"));
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Message, Is.EqualTo("Координаты успешно добавлены")); // Should succeed, not fail
+        Assert.That(result.StatusCode, Is.EqualTo(200));
     }
 
     [Test]
     public async Task AssignDriverToOrderAsync_OrderOutOfBounds_ReturnsError()
     {
-        var request = new OrderRequest { OrderId = 1, X = 99, Y = 5 }; // Out of bounds
-
+        var request = new OrderRequest { OrderId = 1, X = 99, Y = 5 };
         var result = await _service.AssignDriverToOrderAsync(request);
 
         Assert.That(result.Success, Is.False);
@@ -79,7 +83,6 @@ public class DriverLocateServiceTests
     public async Task AssignDriverToOrderAsync_NoDrivers_ReturnsError()
     {
         var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
-
         var result = await _service.AssignDriverToOrderAsync(request);
 
         Assert.That(result.Success, Is.False);
@@ -94,7 +97,6 @@ public class DriverLocateServiceTests
         await _service.AddOrUpdateDriverAsync(new DriverData { Id = 2, X = 6, Y = 5 });
         var request = new OrderRequest { OrderId = 1, X = 5, Y = 5 };
 
-        // Mock HttpClient to throw an exception (simulating API failure)
         var mockHttpMessageHandler = new Mock<HttpMessageHandler>();
         mockHttpMessageHandler.Protected()
             .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())

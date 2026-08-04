@@ -25,12 +25,11 @@ namespace DriverLocate.Tests
             }
         }
 
-        // BFS, Dijkstra, AStar Algorithm Tests
+        #region Algorithm Tests
 
         [Test]
         public void FindNearest_BasicScenario_ReturnsCorrectDriversAndDistances([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Basic scenario, small map with multiple drivers
             var graph = new Graph(10, 10);
             graph.AddDriver(5, 5, 1); // dist 0
             graph.AddDriver(6, 5, 2); // dist 1
@@ -39,7 +38,6 @@ namespace DriverLocate.Tests
             graph.AddDriver(9, 9, 5); // dist 8
 
             var start = new Point(5, 5);
-
             var result = RunAlgorithm(graph, start, 3, algo);
 
             Assert.That(result, Has.Count.EqualTo(3));
@@ -54,7 +52,6 @@ namespace DriverLocate.Tests
         [Test]
         public void FindNearest_MultipleDriversAtSameDistance_ReturnsCorrectCount([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Checks that the algorithm correctly handles the situation when multiple drivers are at the same distance
             var graph = new Graph(10, 10);
             graph.AddDriver(5, 6, 1); // dist 1
             graph.AddDriver(5, 4, 2); // dist 1
@@ -63,7 +60,6 @@ namespace DriverLocate.Tests
             graph.AddDriver(0, 0, 5); // dist 10
             
             var start = new Point(5, 5);
-
             var result = RunAlgorithm(graph, start, 2, algo);
 
             Assert.That(result, Has.Count.EqualTo(2));
@@ -75,20 +71,16 @@ namespace DriverLocate.Tests
         {
             var graph = new Graph(5, 5);
             var start = new Point(2, 2);
-
             var result = RunAlgorithm(graph, start, 5, algo);
-
             Assert.That(result, Is.Empty);
         }
 
         [Test]
         public void FindNearest_FewerDriversThanRequested_ReturnsAvailableDrivers([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Requesting 5, but there is only 1 on the map
             var graph = new Graph(5, 5);
             graph.AddDriver(0, 0, 1);
             var start = new Point(4, 4);
-
             var result = RunAlgorithm(graph, start, 5, algo);
 
             Assert.That(result, Has.Count.EqualTo(1));
@@ -99,11 +91,9 @@ namespace DriverLocate.Tests
         [Test]
         public void FindNearest_StartOnDriver_ReturnsZeroDistance([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Order and driver are at the same point
             var graph = new Graph(5, 5);
             graph.AddDriver(2, 2, 42);
             var start = new Point(2, 2);
-
             var result = RunAlgorithm(graph, start, 1, algo);
 
             Assert.That(result, Has.Count.EqualTo(1));
@@ -114,24 +104,19 @@ namespace DriverLocate.Tests
         [Test]
         public void FindNearest_RequestZeroCount_ReturnsEmpty([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Requesting 0 drivers
             var graph = new Graph(5, 5);
             graph.AddDriver(2, 2, 1);
             var start = new Point(2, 2);
-
             var result = RunAlgorithm(graph, start, 0, algo);
-
             Assert.That(result, Is.Empty);
         }
 
         [Test]
         public void FindNearest_1x1Grid_WithDriver_ReturnsDriver([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Minimum possible grid
             var graph = new Graph(1, 1);
             graph.AddDriver(0, 0, 1);
             var start = new Point(0, 0);
-
             var result = RunAlgorithm(graph, start, 1, algo);
 
             Assert.That(result, Has.Count.EqualTo(1));
@@ -143,21 +128,17 @@ namespace DriverLocate.Tests
         {
             var graph = new Graph(1, 1);
             var start = new Point(0, 0);
-
             var result = RunAlgorithm(graph, start, 1, algo);
-
             Assert.That(result, Is.Empty);
         }
 
         [Test]
         public void FindNearest_LinearGrid_1xN_CalculatesCorrectly([Values("BFS", "Dijkstra", "AStar")] string algo)
         {
-            // Checks that the algorithm does not go out of bounds on narrow grids (N=1)
-            var graph = new Graph(1, 5); // 1 column, 5 rows
+            var graph = new Graph(1, 5); 
             graph.AddDriver(0, 0, 1);
             graph.AddDriver(0, 4, 2);
             var start = new Point(0, 2);
-
             var result = RunAlgorithm(graph, start, 2, algo);
 
             Assert.That(result, Has.Count.EqualTo(2));
@@ -165,7 +146,9 @@ namespace DriverLocate.Tests
             Assert.That(result.Select(r => r.driverId), Is.EquivalentTo(new[] { 1, 2 }));
         }
 
-        // Driver Management & Pathfinding tests
+        #endregion
+
+        #region Driver Management & Pathfinding Tests
 
         [Test]
         public void DriverManagement_AddAndRemove_UpdatesCountAndLocationCorrectly()
@@ -175,8 +158,8 @@ namespace DriverLocate.Tests
             graph.AddDriver(2, 3, 10);
             Assert.That(graph.GetDriversCount(), Is.EqualTo(1));
             
-            Assert.That(graph.IsOccupied(2, 3, out int occupiedId), Is.True);
-            Assert.That(occupiedId, Is.EqualTo(10));
+            Assert.That(graph.IsOccupied(2, 3, out List<int> occupiedIds), Is.True);
+            Assert.That(occupiedIds, Contains.Item(10));
 
             bool removed = graph.RemoveDriver(10, out Point oldLocation);
             Assert.That(removed, Is.True);
@@ -184,7 +167,48 @@ namespace DriverLocate.Tests
             Assert.That(oldLocation.Y, Is.EqualTo(3));
             Assert.That(graph.GetDriversCount(), Is.EqualTo(0));
             
-            Assert.That(graph.IsOccupied(2, 3, out _), Is.False);
+            Assert.That(graph.IsOccupied(2, 3, out List<int> emptyList), Is.False);
+        }
+
+        [Test]
+        public void DriverManagement_MultipleDriversInSameCell_WorksCorrectly()
+        {
+            var graph = new Graph(5, 5);
+            
+            graph.AddDriver(2, 2, 10);
+            graph.AddDriver(2, 2, 20); // Same cell, different driver
+            
+            Assert.That(graph.GetDriversCount(), Is.EqualTo(2));
+            Assert.That(graph.IsOccupied(2, 2, out List<int> ids), Is.True);
+            Assert.That(ids, Has.Count.EqualTo(2));
+            Assert.That(ids, Contains.Item(10));
+            Assert.That(ids, Contains.Item(20));
+
+            // Remove one driver, the other should remain
+            bool removed = graph.RemoveDriver(10, out _);
+            Assert.That(removed, Is.True);
+            Assert.That(graph.GetDriversCount(), Is.EqualTo(1));
+            Assert.That(graph.IsOccupied(2, 2, out List<int> remainingIds), Is.True);
+            Assert.That(remainingIds, Contains.Item(20));
+            Assert.That(remainingIds, Does.Not.Contains(10));
+        }
+
+        [Test]
+        public void FindNearest_MultipleDriversInSameCell_ReturnsAll([Values("BFS", "Dijkstra", "AStar")] string algo)
+        {
+            var graph = new Graph(10, 10);
+            
+            graph.AddDriver(5, 5, 10);
+            graph.AddDriver(5, 5, 20);
+            
+            var start = new Point(5, 5);
+
+            var result = RunAlgorithm(graph, start, 2, algo);
+
+            Assert.That(result, Has.Count.EqualTo(2));
+            Assert.That(result[0].distance, Is.EqualTo(0));
+            Assert.That(result[1].distance, Is.EqualTo(0));
+            Assert.That(result.Select(r => r.driverId), Is.EquivalentTo(new[] { 10, 20 }));
         }
 
         [Test]
@@ -196,8 +220,8 @@ namespace DriverLocate.Tests
             bool removed = graph.RemoveDriver(99, out Point oldLocation);
 
             Assert.That(removed, Is.False);
-            Assert.That(oldLocation.X, Is.EqualTo(-1)); // Default invalid point from implementation
-            Assert.That(graph.GetDriversCount(), Is.EqualTo(1)); // Count remains unchanged
+            Assert.That(oldLocation.X, Is.EqualTo(-1));
+            Assert.That(graph.GetDriversCount(), Is.EqualTo(1));
         }
 
         [Test]
@@ -224,7 +248,7 @@ namespace DriverLocate.Tests
 
             var route = graph.GetShortestPath(start, target);
 
-            Assert.That(route, Has.Count.EqualTo(3)); // (0,0), (0,1), (0,2)
+            Assert.That(route, Has.Count.EqualTo(3));
             Assert.That(route[0], Is.EqualTo(start));
             Assert.That(route[2], Is.EqualTo(target));
         }
@@ -238,12 +262,10 @@ namespace DriverLocate.Tests
 
             var route = graph.GetShortestPath(start, target);
 
-            // Manhattan distance is 4, so path length (number of points) should be 5
             Assert.That(route, Has.Count.EqualTo(5)); 
             Assert.That(route[0], Is.EqualTo(start));
             Assert.That(route[4], Is.EqualTo(target));
             
-            // Verify all steps are valid adjacent moves (distance between consecutive points is 1)
             for (int i = 0; i < route.Count - 1; i++)
             {
                 int stepDist = Math.Abs(route[i].X - route[i+1].X) + Math.Abs(route[i].Y - route[i+1].Y);
@@ -266,10 +288,9 @@ namespace DriverLocate.Tests
         [Test]
         public void GetShortestPath_InvalidPoints_ReturnsEmptyList()
         {
-
             var graph = new Graph(3, 3);
             var validPoint = new Point(1, 1);
-            var invalidPoint = new Point(10, 10); // Out of bounds
+            var invalidPoint = new Point(10, 10);
 
             var route1 = graph.GetShortestPath(validPoint, invalidPoint);
             Assert.That(route1, Is.Empty);
@@ -277,5 +298,7 @@ namespace DriverLocate.Tests
             var route2 = graph.GetShortestPath(invalidPoint, validPoint);
             Assert.That(route2, Is.Empty);
         }
+
+        #endregion
     }
 }
